@@ -1,0 +1,12 @@
+import test from "node:test";import assert from "node:assert/strict";import {newGame,transact,completeRound,skipRound,buyHint,actionCost,isEliminated,patternPuzzle,saveGame,loadGame} from "../engine.mjs";
+test("new campaigns begin with one piece",()=>assert.equal(newGame().pieces,1));
+test("piece transactions are safe and idempotent",()=>{let s=newGame();s=transact(s,2,"reward","x");s=transact(s,2,"reward","x");assert.equal(s.pieces,3);assert.throws(()=>transact(s,-4,"overspend"),/Insufficient/)});
+test("round progression unlocks only the next round",()=>{const s=completeRound(newGame(),1,{correct:3,total:3,seconds:30,hints:0,mistakes:0});assert.equal(s.currentRound,2);assert.deepEqual(s.completed,[1]);assert.ok(s.achievements.includes("first"));assert.throws(()=>completeRound(newGame(),2,{correct:3,total:3,seconds:30}),/locked/)});
+test("hints debit exactly one piece",()=>assert.equal(buyHint(newGame(),1).pieces,0));
+test("replay actions are free while campaign actions keep their cost",()=>{assert.equal(actionCost(true,3),0);assert.equal(actionCost(true,1),0);assert.equal(actionCost(false,3),3)});
+test("a zero piece balance eliminates the campaign",()=>{const state=transact({...newGame(),pieces:1},-1,"final piece");assert.equal(isEliminated(state),true);assert.equal(isEliminated(newGame()),false)});
+test("skipping a challenge unlocks the next without awarding completion",()=>{const state=skipRound(newGame(),1);assert.equal(state.currentRound,2);assert.deepEqual(state.skipped,[1]);assert.deepEqual(state.completed,[])});
+test("a skipped challenge can later be completed without losing progression",()=>{let state=skipRound(newGame(),1);state=completeRound(state,1,{correct:3,total:3,seconds:30,hints:0,mistakes:0});assert.equal(state.currentRound,2);assert.deepEqual(state.skipped,[]);assert.deepEqual(state.completed,[1])});
+test("completing after a stage skip awards no pieces",()=>{const start=newGame();const state=completeRound(start,1,{correct:2,total:3,seconds:30,hints:0,mistakes:1,skippedStages:1});assert.equal(state.pieces,start.pieces);assert.equal(state.lastReward,0);assert.equal(state.history.length,0)});
+test("seeded generators are deterministic",()=>assert.deepEqual(patternPuzzle(42),patternPuzzle(42)));
+test("save and restore retains campaign state",()=>{const mem=new Map(),storage={setItem:(k,v)=>mem.set(k,v),getItem:k=>mem.get(k)};const s=newGame("Ada");saveGame(storage,s);assert.equal(loadGame(storage).name,"Ada")});

@@ -1,0 +1,10 @@
+{
+  "name": "the-devils-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "test": "node --test client/tests/*.test.mjs"
+  }
+}
